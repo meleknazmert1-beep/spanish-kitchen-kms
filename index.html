@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Casa Brasa Viva — Kitchen Management System</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f6f7f9; color: #1f2937; }
+    header { background: #1e293b; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    header h1 { margin: 0; font-size: 20px; }
+    header p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
+    .btn { background: #0f766e; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .btn:hover { background: #115e59; }
+    .btn-warn { background: #b45309; }
+    nav { display: flex; gap: 8px; padding: 12px 24px; background: #fff; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+    nav button { background: #e2e8f0; color: #1e293b; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    nav button.active { background: #0f766e; color: #fff; }
+    main { max-width: 1200px; margin: 20px auto; padding: 0 16px; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .card img { width: 100%; height: 150px; object-fit: cover; border-radius: 6px; background: #e2e8f0; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+    .low { background: #fee2e2; color: #991b1b; }
+    .ok { background: #dcfce7; color: #166534; }
+    .status-new { background: #dbeafe; color: #1e40af; }
+    .status-preparing { background: #fef3c7; color: #92400e; }
+    .status-ready { background: #dcfce7; color: #166534; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 14px; }
+    th { background: #f1f5f9; }
+    .alert-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+    input, select { padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat-card { background: #fff; padding: 16px; border-radius: 10px; border: 1px solid #e2e8f0; }
+    .stat-card h3 { margin: 0 0 6px; font-size: 14px; color: #64748b; }
+    .stat-card .num { font-size: 28px; font-weight: 700; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Casa Brasa Viva</h1>
+    <p>Independent Spanish kitchen focused on wood-fired tapas, saffron rice pans, and clear portion-based stock control.</p>
+  </div>
+  <button class="btn" id="loadDataBtn">Load data</button>
+</header>
+
+<nav>
+  <button class="active" data-tab="menu">Menu (20 Items)</button>
+  <button data-tab="order">New Order</button>
+  <button data-tab="kitchen">Kitchen Screen</button>
+  <button data-tab="stock">Stock Tracking</button>
+  <button data-tab="report">Report</button>
+</nav>
+
+<main>
+  <div id="globalAlert"></div>
+
+  <section id="menu" class="section active">
+    <h2>Menu</h2>
+    <div id="menuGrid" class="grid"></div>
+  </section>
+
+  <section id="order" class="section">
+    <h2>Create New Order</h2>
+    <div class="card">
+      <div class="form-row">
+        <div>
+          <label>Select Dish</label><br />
+          <select id="orderDishSelect"></select>
+        </div>
+        <div>
+          <label>Quantity</label><br />
+          <input type="number" id="orderQtyInput" min="1" value="1" style="width:90px" />
+        </div>
+        <button class="btn" id="addToCartBtn">Add to Order</button>
+      </div>
+      <div id="cartList"></div>
+      <br />
+      <button class="btn" id="submitOrderBtn">Send Order to Kitchen</button>
+    </div>
+  </section>
+
+  <section id="kitchen" class="section">
+    <h2>Kitchen Orders</h2>
+    <div id="ordersList" class="grid"></div>
+  </section>
+
+  <section id="stock" class="section">
+    <h2>Stock Tracking & Deliveries</h2>
+    <div class="card" style="margin-bottom:16px">
+      <h3>Add New Delivery</h3>
+      <div class="form-row">
+        <div>
+          <label>Ingredient</label><br />
+          <select id="deliveryIngredientSelect"></select>
+        </div>
+        <div>
+          <label>Added Quantity</label><br />
+          <input type="number" id="deliveryQtyInput" min="0.1" step="0.1" value="1" style="width:120px" />
+        </div>
+        <button class="btn" id="addDeliveryBtn">Add Delivery</button>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Ingredient</th>
+          <th>Quantity</th>
+          <th>Unit</th>
+          <th>Min Level</th>
+          <th>Storage Area</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="stockTableBody"></tbody>
+    </table>
+  </section>
+
+  <section id="report" class="section">
+    <h2>Kitchen Report</h2>
+    <div class="stats">
+      <div class="stat-card">
+        <h3>Completed Orders</h3>
+        <div class="num" id="repCompleted">0</div>
+      </div>
+      <div class="stat-card">
+        <h3>Low-Stock Ingredients</h3>
+        <div class="num" id="repLowStock">0</div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Most Prepared Dishes</h3>
+        <ul id="repTopDishes"></ul>
+      </div>
+      <div class="card">
+        <h3>Low-Stock Alerts</h3>
+        <ul id="repLowList"></ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+  import {
+    getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, serverTimestamp, runTransaction
+  } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAS8loi9l6Yg2gm3LbMMH_e6xr2d3Tvbgg",
+  authDomain: "casa-brasa-viva.firebaseapp.com",
+  projectId: "casa-brasa-viva",
+  storageBucket: "casa-brasa-viva.firebasestorage.app",
+  messagingSenderId: "173660884673",
+  appId: "1:173660884673:web:26ac27d1c03759e13f0e40"
+};    apiKey: "PASTE_API_KEY",
+    authDomain: "PASTE_AUTH_DOMAIN",
+    projectId: "PASTE_PROJECT_ID",
+    storageBucket: "PASTE_STORAGE_BUCKET",
+    messagingSenderId: "PASTE_SENDER_ID",
+    appId: "PASTE_APP_ID"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const SEED_MENU = [
+    {
+      id: "dish-1",
+      name: "Classic Patatas Bravas",
+      category: "Tapas",
+      description: "Crisp twice-fried potato cubes served warm with smoky paprika tomato sauce and garlic aioli.",
+      price: 190,
+      prepTime: 15,
+      photoPath: "images/dish1.jpg",
+      recipe: [
+        { ingredientId: "ing-potato", name: "Russet Potatoes", quantity: 0.35 },
+        { ingredientId: "ing-olive-oil", name: "Olive Oil", quantity: 0.08 },
+        { ingredientId: "ing-paprika", name: "Smoked Paprika", quantity: 0.01 },
+        { ingredientId: "ing-garlic", name: "Garlic", quantity: 0.02 }
+      ]
+    },
+    {
+      id: "dish-2",
+      name: "Garlic Gambas al Ajillo",
+      category: "Tapas",
+      description: "Sizzling peeled prawns sautéed in fragrant olive oil with sliced garlic and a hint of chili.",
+      price: 340,
+      prepTime: 12,
+      photoPath: "images/dish2.jpg",
+      recipe: [
+        { ingredientId: "ing-prawns", name: "Prawns", quantity: 0.25 },
+        { ingredientId: "ing-olive-oil", name: "Olive Oil", quantity: 0.06 },
+        { ingredientId: "ing-garlic", name: "Garlic", quantity: 0.03 }
+      ]
+    },
+    {
+      id: "dish-3",
+      name: "Tortilla Española Slice",
+      category: "Tapas",
+      description: "Tender Spanish omelet layered with slow-cooked potatoes and sweet onions, cut into generous wedges.",
+      price: 210,
+      prepTime: 18,
+      photoPath: "images/dish3.jpg",
+      recipe: [
+        { ingredientId: "ing-potato", name: "Russet Potatoes", quantity: 0.3 },
+        { ingredientId: "ing-eggs", name: "Eggs", quantity: 4 },
+        { ingredientId: "ing-onion", name: "Yellow Onion", quantity: 0.15 },
+        { ingredientId: "ing-olive-oil", name: "Olive Oil", quantity: 0.07 }
+      ]
+    },
+    {
+      id: "dish-4",
+      name: "Pan con Tomate",
+      category: "Tapas",
+      description: "Toasted country bread rubbed with fresh grated tomatoes, sea salt, and extra virgin olive oil.",
+      price: 150,
+      prepTime: 8,
+      photoPath: "images/dish4.jpg",
+      recipe: [
+        { ingredientId: "ing-bread", name: "Country Bread", quantity: 0.2 },
+        { ingredientId: "ing-tomato", name: "Ripe Tomatoes", quantity: 0.18 },
+        { ingredientId: "ing-olive-oil", name: "Olive Oil", quantity: 0.04 }
+      ]
+    },
+    {
+      id: "dish-5",
+      name: "Creamy Jamón Croquetas",
+      category: "Tapas",
+      description: "Golden breaded béchamel croquettes folded with savory cured ham and served with lemon zest.",
+      price: 260,
+      prepTime: 16,
+      photoPath: "images/dish5.jpg",
+      recipe: [
+        { ingredientId: "ing-ham", name: "Cured Ham", quantity: 0.12 },
+        { ingredientId: "ing-flour", name: "Wheat Flour", quantity: 0.08 },
+        { ingredientId: "ing-milk", name: "Whole Milk", quantity: 0.25 },
+        { ingredientId: "ing-butter", name: "Unsalted Butter", quantity: 0.05 }
+      ]
+    },
+    {
+      id: "dish-6",
+      name: "Pimientos de Padrón",
+      category: "Tapas",
+      description: "Blistered green peppers tossed in coarse sea salt with occasional mild heat.",
+      price: 185,
+      prepTime: 10,
+      photoPath: "images/dish6.jpg",
+      recipe: [
+        { ingredientId: "ing-peppers", name: "Green Peppers", quantity: 0.2 },
+        { ingredientId: "ing-olive-oil", name: "Olive Oil", quantity: 0.04 }
+      ]
+    },
+    {
+      id: "dish-7",
+      name: "Andalusian Gazpacho Bowl",
+      category: "Starters",
+      description: "Chilled blended tomato, cucumber, and bell pepper soup finished with olive oil croutons.",
+      price: 175,
+      prepTime: 10,
+      photoPath: "images/dish7.jpg",
+      recipe: [
+        { ingredientId: "ing-tomato", name: "Ripe Tomatoes", quantity: 0.35 },
+        { ingredientId: "ing-cucumber", name: "Cucumber", quantity: 0.12 },
+        { ingredientId: "ing-bell-pepper", name: "Red Bell Pepper", quantity: 0.1 },
+        { ingredientId: "ing-olive-oil", name: "Olive Oil", quantity: 0.04 }
+      ]
+    },
+    {
+      id: "dish-8",
+      name: "Ensalada Mixta Mediterránea",
+      category: "Starters",
+      description: "Crisp lettuce, vine tomatoes, sweet onions, olives, and tuna dressed in sherry vinegar.",
+      price: 205,
+      prepTime: 10,
+      photoPath: "images/dish8.jpg",
+      recipe: [
+        { ingredientId: "ing-lettuce", name: "Romaine Lettuce", quantity: 0.18 },
+        { ingredientId: "ing-tomato", name: "Ripe Tomatoes", quantity: 0.15 },
+        { ingredientId: "ing-olives", name: "Black Olives", quantity: 0.06 },
+        { ingredientId: "ing-tuna", name: "Tuna", quantity: 0.1 }
+      ]
+    },
+    {
+      id: "dish-9",
+      name: "Valencia Seafood Paella",
+      category: "Mains",
+      description: "Saffron-infused bomba rice simmered in shellfish broth with prawns, mussels, and roasted peppers.",
+      price: 540,
+      prepTime: 30,
+      photoPath: "images/dish9.jpg",
+      recipe: [
+        { ingredientId: "ing-rice", name: "Short-Grain Rice", quantity: 0.25 },
+        { ingredientId: "ing-prawns", name: "Prawns", quantity: 0.18 },
+        { ingredientId: "ing-mussels", name: "Mussels", quantity: 0.2 },
+        { ingredientId: "ing-saffron", name: "Saffron", quantity: 0.005 }
+      ]
+    },
+    {
+      id: "dish-10",
+      name: "Chicken & Chorizo Paella",
+      category: "Mains",
+      description: "Pan-roasted rice dish layered with seared chicken thighs, spicy chorizo, peas, and lemon.",
+      price: 470,
+      prepTime: 28,
+      photoPath: "images/dish10.jpg",
+      recipe: [
+        { ingredientId: "ing-rice", name: "Short-Grain Rice", quantity: 0.25 },
+        { ingredientId: "ing-chicken", name: "Chicken Thighs", quantity: 0.22 },
+        { ingredientId: "ing-chorizo", name: "Chorizo", quantity: 0.1 },
+        { ingredientId: "ing-peas", name: "Green Peas", quantity: 0.08 }
+      ]
+    },
+    {
+      id: "dish-11",
+      name: "Pollo al Ajillo Rustico",
+      category: "Mains",
+      description: "Pan-seared chicken pieces braised with roasted garlic cloves, herbs, and white stock.",
+      price: 410,
+      prepTime: 24,
+      photoPath: "images/dish11.jpg",
+      recipe: [
+        { ingredientId: "ing-chicken", name: "Chicken Thighs", quantity: 0.3 },
+        { ingredientId: "ing-garlic", name: "Garlic", quantity: 0.05 },
+        { ingredientId: "ing-olive-oil", name: "Olive Oil", quantity: 0.05 }
+      ]
+    },
+    {
+      id: "dish-12",
+      name: "Albóndigas en Salsa",
+      category: "Mains",
+      description: "Herb-seasoned beef meatballs simmered in a rich tomato, cumin, and bay-leaf reduction.",
+      price: 390,
+      prepTime: 22,
+      photoPath: "images/dish12.jpg",
+      recipe: [
+        { ingredientId: "ing-beef", name: "Ground Beef", quantity: 0.28 },
+        { ingredientId: "ing-tomato", name: "Ripe Tomatoes", quantity: 0.2 },
+        { ingredientId: "ing-onion", name: "Yellow Onion", quantity: 0.1 }
+      ]
+    },
+    {
+      id: "dish-13",
+      name: "Pulpo a la Gallega",
+      category: "Mains",
+      description: "Tender sliced octopus plated over warm potato coins with paprika, sea salt, and olive oil.",
+      price: 590,
+      prepTime: 25,
+      photoPath: "images/dish13.jpg",
+      recipe: [
+        { ingredientId: "ing-octopus", name: "Octopus", quantity: 0.24 },
+        { ingredientId: "ing-potato", name: "Russet Potatoes", quantity: 0.25 },
+        { ingredientId: "ing-paprika", name: "Smoked Paprika", quantity: 0.015 }
+      ]
+    },
+    {
+      id: "dish-14",
+      name: "Bacalao a la Vizcaína",
+      category: "Mains",
+      description: "Flaky cod fillets baked in a velvety roasted pepper and onion sauce inspired by northern Spain.",
+      price: 495,
+      prepTime: 25,
+      photoPath: "images/dish14.jpg",
+      recipe: [
+        { ingredientId: "ing-cod", name: "Cod Fillet", quantity: 0.26 },
+        { ingredientId: "ing-bell-pepper", name: "Red Bell Pepper", quantity: 0.16 },
+        { ingredientId: "ing-onion", name: "Yellow Onion", quantity: 0.12 }
+      ]
+    },
+    {
+      id: "dish-15",
+      name: "Arroz Negro con Calamares",
+      category: "Mains",
+      description: "Savory squid-ink rice cooked with tender calamari rings and served with cool garlic aioli.",
+      price: 510,
+      prepTime: 28,
+      photoPath: "images/dish15.jpg",
+      recipe: [
+        { ingredientId: "ing-rice", name: "Short-Grain Rice", quantity: 0.25 },
+        { ingredientId: "ing-squid", name: "Squid", quantity: 0.22 },
+        { ingredientId: "ing-garlic", name: "Garlic", quantity: 0.02 }
+      ]
+    },
+    {
+      id: "dish-16",
+      name: "Espinacas con Garbanzos",
+      category: "Mains",
+      description: "Warm Andalusian stew of chickpeas and wilted spinach spiced with cumin and toasted bread.",
+      price: 295,
+      prepTime: 18,
+      photoPath: "images/dish16.jpg",
+      recipe: [
+        { ingredientId: "ing-chickpeas", name: "Chickpeas", quantity: 0.25 },
+        { ingredientId: "ing-spinach", name: "Spinach", quantity: 0.18 },
+        { ingredientId: "ing-paprika", name: "Smoked Paprika", quantity: 0.01 }
+      ]
+    },
+    {
+      id: "dish-17",
+      name: "Classic Crema Catalana",
+      category: "Desserts",
+      description: "Citrus- and cinnamon-infused custard topped with a crisp caramelized sugar crust.",
+      price: 220,
+      prepTime: 12,
+      photoPath: "images/dish17.jpg",
+      recipe: [
+        { ingredientId: "ing-milk", name: "Whole Milk", quantity: 0.2 },
+        { ingredientId: "ing-eggs", name: "Eggs", quantity: 2 },
+        { ingredientId: "ing-sugar", name: "Sugar", quantity: 0.06 }
+      ]
+    },
+    {
+      id: "dish-18",
+      name: "Churros con Chocolate",
+      category: "Desserts",
+      description: "Crisp cinnamon-sugared churros paired with a thick, velvety dark drinking chocolate.",
+      price: 215,
+      prepTime: 14,
+      photoPath: "images/dish18.jpg",
+      recipe: [
+        { ingredientId: "ing-flour", name: "Wheat Flour", quantity: 0.15 },
+        { ingredientId: "ing-chocolate", name: "Dark Chocolate", quantity: 0.12 },
+        { ingredientId: "ing-sugar", name: "Sugar", quantity: 0.05 }
+      ]
+    },
+    {
+      id: "dish-19",
+      name: "Tarta de Santiago",
+      category: "Desserts",
+      description: "Moist Galician almond cake scented with lemon peel and dusted with powdered sugar.",
+      price: 245,
+      prepTime: 15,
+      photoPath: "images/dish19.jpg",
+      recipe: [
+        { ingredientId: "ing-almond", name: "Ground Almonds", quantity: 0.2 },
+        { ingredientId: "ing-eggs", name: "Eggs", quantity: 3 },
+        { ingredientId: "ing-sugar", name: "Sugar", quantity: 0.1 }
+      ]
+    },
+    {
+      id: "dish-20",
+      name: "Flan de Huevo Casero",
+      category: "Desserts",
+      description: "Silky baked caramel flan chilled until set and served with amber pan syrup.",
+      price: 195,
+      prepTime: 10,
+      photoPath: "images/dish20.jpg",
+      recipe: [
+        { ingredientId: "ing-milk", name: "Whole Milk", quantity: 0.22 },
+        { ingredientId: "ing-eggs", name: "Eggs", quantity: 3 },
+        { ingredientId: "ing-sugar", name: "Sugar", quantity: 0.09 }
+      ]
+    }
+  ];
+
+  const SEED_STOCK = [
+    { id: "ing-potato", name: "Russet Potatoes", quantity: 25, unit: "kg", minLevel: 6, storageArea: "dry storage" },
+    { id: "ing-olive-oil", name: "Olive Oil", quantity: 14, unit: "L", minLevel: 3, storageArea: "dry storage" },
+    { id: "ing-paprika", name: "Smoked Paprika", quantity: 2, unit: "kg", minLevel: 0.5, storageArea: "dry storage" },
+    { id: "ing-garlic", name: "Garlic", quantity: 5, unit: "kg", minLevel: 1, storageArea: "dry storage" },
+    { id: "ing-prawns", name: "Prawns", quantity: 8, unit: "kg", minLevel: 2, storageArea: "freezer" },
+    { id: "ing-eggs", name: "Eggs", quantity: 120, unit: "pcs", minLevel: 24, storageArea: "refrigerator" },
+    { id: "ing-onion", name: "Yellow Onion", quantity: 15, unit: "kg", minLevel: 4, storageArea: "dry storage" },
+    { id: "ing-bread", name: "Country Bread", quantity: 12, unit: "kg", minLevel: 3, storageArea: "dry storage" },
+    { id: "ing-tomato", name: "Ripe Tomatoes", quantity: 20, unit: "kg", minLevel: 5, storageArea: "refrigerator" },
+    { id: "ing-ham", name: "Cured Ham", quantity: 6, unit: "kg", minLevel: 1.5, storageArea: "refrigerator" },
+    { id: "ing-flour", name: "Wheat Flour", quantity: 18, unit: "kg", minLevel: 4, storageArea: "dry storage" },
+    { id: "ing-milk", name: "Whole Milk", quantity: 24, unit: "L", minLevel: 6, storageArea: "refrigerator" },
+    { id: "ing-butter", name: "Unsalted Butter", quantity: 5, unit: "kg", minLevel: 1.5, storageArea: "refrigerator" },
+    { id: "ing-peppers", name: "Green Peppers", quantity: 7, unit: "kg", minLevel: 2, storageArea: "refrigerator" },
+    { id: "ing-cucumber", name: "Cucumber", quantity: 8, unit: "kg", minLevel: 2, storageArea: "refrigerator" },
+    { id: "ing-bell-pepper", name: "Red Bell Pepper", quantity: 9, unit: "kg", minLevel: 2.5, storageArea: "refrigerator" },
+    { id: "ing-lettuce", name: "Romaine Lettuce", quantity: 7, unit: "kg", minLevel: 2, storageArea: "refrigerator" },
+    { id: "ing-olives", name: "Black Olives", quantity: 5, unit: "kg", minLevel: 1, storageArea: "dry storage" },
+    { id: "ing-tuna", name: "Tuna", quantity: 6, unit: "kg", minLevel: 1.5, storageArea: "refrigerator" },
+    { id: "ing-rice", name: "Short-Grain Rice", quantity: 20, unit: "kg", minLevel: 5, storageArea: "dry storage" },
+    { id: "ing-mussels", name: "Mussels", quantity: 9, unit: "kg", minLevel: 2, storageArea: "freezer" },
+    { id: "ing-saffron", name: "Saffron", quantity: 0.3, unit: "kg", minLevel: 0.08, storageArea: "dry storage" },
+    { id: "ing-chicken", name: "Chicken Thighs", quantity: 16, unit: "kg", minLevel: 4, storageArea: "freezer" },
+    { id: "ing-chorizo", name: "Chorizo", quantity: 7, unit: "kg", minLevel: 2, storageArea: "refrigerator" },
+    { id: "ing-peas", name: "Green Peas", quantity: 8, unit: "kg", minLevel: 2, storageArea: "freezer" },
+    { id: "ing-beef", name: "Ground Beef", quantity: 12, unit: "kg", minLevel: 3, storageArea: "freezer" },
+    { id: "ing-octopus", name: "Octopus", quantity: 6, unit: "kg", minLevel: 1.5, storageArea: "freezer" },
+    { id: "ing-cod", name: "Cod Fillet", quantity: 8, unit: "kg", minLevel: 2, storageArea: "freezer" },
+    { id: "ing-squid", name: "Squid", quantity: 7, unit: "kg", minLevel: 2, storageArea: "freezer" },
+    { id: "ing-chickpeas", name: "Chickpeas", quantity: 14, unit: "kg", minLevel: 3, storageArea: "dry storage" },
+    { id: "ing-spinach", name: "Spinach", quantity: 8, unit: "kg", minLevel: 2, storageArea: "refrigerator" },
+    { id: "ing-sugar", name: "Sugar", quantity: 12, unit: "kg", minLevel: 3, storageArea: "dry storage" },
+    { id: "ing-chocolate", name: "Dark Chocolate", quantity: 6, unit: "kg", minLevel: 1.5, storageArea: "dry storage" },
+    { id: "ing-almond", name: "Ground Almonds", quantity: 5, unit: "kg", minLevel: 1, storageArea: "dry storage" }
+  ];
+
+  let menuCache = [];
+  let stockCache = [];
+  let ordersCache = [];
+  let cart = [];
+
+  function showAlert(msg, isError = false) {
+    const el = document.getElementById("globalAlert");
+    el.innerHTML = `<div class="alert-box" style="background:${isError ? '#fef2f2' : '#f0fdf4'};border-color:${isError ? '#fecaca' : '#bbf7d0'};color:${isError ? '#991b1b' : '#166534'}">${msg}</div>`;
+    setTimeout(() => { el.innerHTML = ""; }, 4500);
+  }
+
+  document.getElementById("loadDataBtn").addEventListener("click", async () => {
+    try {
+      let addedMenu = 0, addedStock = 0;
+      for (const item of SEED_MENU) {
+        const ref = doc(db, "menuItems", item.id);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          const { id, ...data } = item;
+          await setDoc(ref, data);
+          addedMenu++;
+        }
+      }
+      for (const s of SEED_STOCK) {
+        const ref = doc(db, "stock", s.id);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          const { id, ...data } = s;
+          await setDoc(ref, data);
+          addedStock++;
+        }
+      }
+      showAlert(`Load complete. Added ${addedMenu} menu items and ${addedStock} stock items (existing records kept safe).`);
+      await refreshAll();
+    } catch (e) {
+      showAlert("Error loading data: " + e.message, true);
+    }
+  });
+
+  document.querySelectorAll("nav button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  async function refreshAll() {
+    const [mSnap, sSnap, oSnap] = await Promise.all([
+      getDocs(collection(db, "menuItems")),
+      getDocs(collection(db, "stock")),
+      getDocs(collection(db, "orders"))
+    ]);
+    menuCache = mSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    stockCache = sSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    ordersCache = oSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderMenu();
+    renderOrderSelect();
+    renderOrders();
+    renderStock();
+    renderReport();
+  }
+
+  function renderMenu() {
+    const grid = document.getElementById("menuGrid");
+    grid.innerHTML = menuCache.map(m => `
+      <div class="card">
+        <img src="${m.photoPath}" alt="${m.name}" onerror="this.src='https://placehold.co/400x240?text=Photo'" />
+        <h3>${m.name}</h3>
+        <p style="font-size:13px;color:#475569">${m.category} • ${m.prepTime} min • ${m.price} TL</p>
+        <p style="font-size:13px">${m.description}</p>
+        <details><summary style="cursor:pointer;font-size:13px;font-weight:600">Recipe (1 portion)</summary>
+          <ul style="font-size:12px;padding-left:18px">${(m.recipe || []).map(r => `<li>${r.name}: ${r.quantity}</li>`).join("")}</ul>
+        </details>
+      </div>
+    `).join("");
+  }
+
+  function renderOrderSelect() {
+    const sel = document.getElementById("orderDishSelect");
+    sel.innerHTML = menuCache.map(m => `<option value="${m.id}">${m.name} (${m.price} TL)</option>`).join("");
+  }
+
+  document.getElementById("addToCartBtn").addEventListener("click", () => {
+    const dishId = document.getElementById("orderDishSelect").value;
+    const qty = Number(document.getElementById("orderQtyInput").value);
+    const dish = menuCache.find(m => m.id === dishId);
+    if (!dish || qty < 1) return;
+    cart.push({ dishId: dish.id, name: dish.name, qty, recipe: dish.recipe || [] });
+    document.getElementById("cartList").innerHTML = cart.map(c => `<div>• ${c.name} x ${c.qty}</div>`).join("");
+  });
+
+  document.getElementById("submitOrderBtn").addEventListener("click", async () => {
+    if (!cart.length) return showAlert("Add at least one dish.", true);
+    await addDoc(collection(db, "orders"), {
+      items: cart,
+      status: "New",
+      stockDeducted: false,
+      createdAt: new Date().toISOString(),
+      completedAt: null
+    });
+    cart = [];
+    document.getElementById("cartList").innerHTML = "";
+    showAlert("Order sent to kitchen!");
+    await refreshAll();
+  });
+
+  function renderOrders() {
+    const list = document.getElementById("ordersList");
+    list.innerHTML = ordersCache.map(o => {
+      const cls = o.status === "New" ? "status-new" : o.status === "Preparing" ? "status-preparing" : "status-ready";
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Order #${o.id.slice(0,5)}</strong>
+            <span class="badge ${cls}">${o.status}</span>
+          </div>
+          <p style="font-size:12px;color:#64748b">Received: ${o.createdAt ? new Date(o.createdAt).toLocaleString() : "-"}<br/>Completed: ${o.completedAt ? new Date(o.completedAt).toLocaleString() : "-"}</p>
+          <ul style="font-size:13px;padding-left:18px">${(o.items || []).map(i => `<li>${i.name} x ${i.qty}</li>`).join("")}</ul>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${o.status === "New" ? `<button class="btn btn-warn" onclick="window.setPreparing('${o.id}')">Start Preparing</button>` : ""}
+            ${o.status === "Preparing" ? `<button class="btn" onclick="window.setReady('${o.id}')">Mark Ready</button>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  window.setPreparing = async (orderId) => {
+    try {
+      await runTransaction(db, async (tx) => {
+        const orderRef = doc(db, "orders", orderId);
+        const orderSnap = await tx.get(orderRef);
+        const order = orderSnap.data();
+        if (order.stockDeducted) return;
+
+        const needed = {};
+        for (const item of order.items) {
+          for (const r of (item.recipe || [])) {
+            needed[r.ingredientId] = (needed[r.ingredientId] || 0) + r.quantity * item.qty;
+          }
+        }
+
+        const updates = [];
+        for (const [ingId, reqQty] of Object.entries(needed)) {
+          const sRef = doc(db, "stock", ingId);
+          const sSnap = await tx.get(sRef);
+          if (!sSnap.exists()) throw new Error(`Missing stock record: ${ingId}`);
+          const sData = sSnap.data();
+          if (sData.quantity < reqQty) {
+            throw new Error(`Not enough stock for ${sData.name}. Need ${reqQty.toFixed(2)}, have ${sData.quantity.toFixed(2)}.`);
+          }
+          updates.push({ sRef, sData, reqQty });
+        }
+
+        for (const u of updates) {
+          const nextQty = Number((u.sData.quantity - u.reqQty).toFixed(2));
+          tx.update(u.sRef, { quantity: nextQty });
+          const mvRef = doc(collection(db, "stockMovements"));
+          tx.set(mvRef, {
+            ingredient: u.sData.name,
+            change: -Number(u.reqQty.toFixed(2)),
+            reason: `Order ${orderId.slice(0,5)} preparing`,
+            createdAt: serverTimestamp()
+          });
+        }
+        tx.update(orderRef, { status: "Preparing", stockDeducted: true });
+      });
+      showAlert("Order moved to Preparing and stock deducted once.");
+      await refreshAll();
+    } catch (e) {
+      showAlert(e.message, true);
+    }
+  };
+
+  window.setReady = async (orderId) => {
+    await updateDoc(doc(db, "orders", orderId), {
+      status: "Ready",
+      completedAt: new Date().toISOString()
+    });
+    showAlert("Order marked Ready!");
+    await refreshAll();
+  };
+
+  function renderStock() {
+    const tbody = document.getElementById("stockTableBody");
+    const sel = document.getElementById("deliveryIngredientSelect");
+    tbody.innerHTML = stockCache.map(s => {
+      const isLow = s.quantity <= s.minLevel;
+      return `
+        <tr>
+          <td>${s.name}</td>
+          <td>${Number(s.quantity).toFixed(2)}</td>
+          <td>${s.unit}</td>
+          <td>${s.minLevel}</td>
+          <td>${s.storageArea}</td>
+          <td><span class="badge ${isLow ? 'low' : 'ok'}">${isLow ? 'LOW STOCK' : 'OK'}</span></td>
+        </tr>
+      `;
+    }).join("");
+    sel.innerHTML = stockCache.map(s => `<option value="${s.id}">${s.name}</option>`).join("");
+  }
+
+  document.getElementById("addDeliveryBtn").addEventListener("click", async () => {
+    const id = document.getElementById("deliveryIngredientSelect").value;
+    const addQty = Number(document.getElementById("deliveryQtyInput").value);
+    if (!id || addQty <= 0) return;
+    const ref = doc(db, "stock", id);
+    const snap = await getDoc(ref);
+    const data = snap.data();
+    await updateDoc(ref, { quantity: Number((data.quantity + addQty).toFixed(2)) });
+    await addDoc(collection(db, "stockMovements"), {
+      ingredient: data.name,
+      change: addQty,
+      reason: "New delivery",
+      createdAt: serverTimestamp()
+    });
+    showAlert(`Added ${addQty} ${data.unit} to ${data.name}.`);
+    await refreshAll();
+  });
+
+  function renderReport() {
+    const completed = ordersCache.filter(o => o.status === "Ready");
+    const lowStock = stockCache.filter(s => s.quantity <= s.minLevel);
+    document.getElementById("repCompleted").textContent = completed.length;
+    document.getElementById("repLowStock").textContent = lowStock.length;
+
+    const counts = {};
+    ordersCache.forEach(o => (o.items || []).forEach(i => {
+      counts[i.name] = (counts[i.name] || 0) + i.qty;
+    }));
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    document.getElementById("repTopDishes").innerHTML = sorted.length
+      ? sorted.map(([name, c]) => `<li>${name}: ${c} portions</li>`).join("")
+      : "<li>No dishes prepared yet.</li>";
+    document.getElementById("repLowList").innerHTML = lowStock.length
+      ? lowStock.map(s => `<li>${s.name} (${s.quantity} ${s.unit} left)</li>`).join("")
+      : "<li>All ingredients are above minimum level.</li>";
+  }
+
+  refreshAll();
+</script>
+</body>
+</html>
